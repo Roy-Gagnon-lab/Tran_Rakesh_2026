@@ -1,0 +1,264 @@
+---
+title: ''
+output: 
+  html_document:
+    code_folding: hide
+---
+```{css, echo=FALSE}
+.main-container {
+    max-width: 800px !important;
+}
+
+pre {
+  overflow-y: auto !important;
+}
+pre code {
+  white-space: pre
+}
+```
+
+```{r setup, include = FALSE}
+library(data.table)
+library(kableExtra)
+library(ggplot2)
+options(width=480)
+
+```
+
+```{r}
+
+#using data.table foverlaps (fast overlap search) to compare ROH segments bw. diff methods
+
+#foverlaps(x1, x2)
+# start/end will be the positions in x2 .
+# i.start / i.end positiions from x1
+# both start/end and i.start/i.end can be duplicate if there is multiple seg matching the same overlap
+# non-matches from x1 will be recorded as NAs
+
+compare_ROH_overlaps = function(method1, method2){
+  x = foverlaps(method1, method2)
+  x = x[, overlaps := ifelse(i.end >= end, end, i.end) - 
+                        ifelse(i.start <= start, start, i.start)]
+  # next line removes the double count for multipel matches. take the combined overlap len.
+  x = x[, .(overlaps=sum(overlaps)), by=c("IID", "chr", "i.start", "i.end")]
+  n_match = x[, .N - sum(is.na(overlaps))]
+  lenmatch = x[, sum(overlaps, na.rm=TRUE)/sum(i.end - i.start)]
+  med_match = x[ !is.na(overlaps), median(i.end - i.start)]
+  med_nomatch = x[is.na(overlaps), median(i.end - i.start)]
+  return(list(n_match=n_match, lenmatch=lenmatch, med_match=med_match, med_nomatch=med_nomatch))
+}
+
+compare_methods = function(m1_ROHs, m2_ROHs){
+  overlap12 = compare_ROH_overlaps(m1_ROHs,m2_ROHs)
+  overlap21 = compare_ROH_overlaps(m2_ROHs,m1_ROHs)
+  comparison = list(
+    m1_nseg = nrow(m1_ROHs),
+    m1_med = m1_ROHs[, round(median((end - start)/1000))],
+    m1_n_match = round(100 * overlap12[["n_match"]] / nrow(m1_ROHs)),
+    m1_totlen_match = round(100 * overlap12[["lenmatch"]]),
+    m1_med_match = round(overlap12[["med_match"]] / 1000) ,
+    m1_med_nomatch = round(overlap12[["med_nomatch"]] / 1000),
+    m2_nseg = nrow(m2_ROHs),
+    m2_med = m2_ROHs[, round(median((end - start)/1000))],
+    m2_n_match = round(100* overlap21[["n_match"]] / nrow(m2_ROHs)),
+    m2_totlen_match = round(100 *  overlap21[["lenmatch"]]),
+    m2_med_match = round(overlap21[["med_match"]] / 1000),
+    m2_med_nomatch = round(overlap21[["med_nomatch"]]/ 1000)
+  )
+  return(comparison)
+}
+
+# load in the ROH segments from all the diff methods into one list to compare them pairwise
+# method_list = c("IBDLD_maf01", "IBDLD_maf05", "plink_maf01", "plink_maf05")
+method_list = c("IBDLD_maf01", "IBDLD_maf05", "plink")
+all_methods = list()
+
+#--- method 1 ROHs
+load("./ROHs_IBDLD_maf01.Rdata")
+ROH[, IID := as.integer(IID)]
+setkey(ROH, IID, chr, start, end)
+all_methods[[1]] = ROH
+#--- method 2 ROHs
+load("./ROHs_IBDLD_maf05.Rdata")
+ROH[, IID := as.integer(IID)]
+setkey(ROH, IID, chr, start, end)
+all_methods[[2]] = ROH
+#---- method 3 ROHs
+load("./ROHs_plink_maf05_prune100kb_r25.Rdata")
+# load("../ROHs_plink_maf01.Rdata")
+setnames(ROH, c("CHR", "KB"), c("chr", "kb"))
+setkey(ROH, IID, chr, start, end)
+all_methods[[3]] = ROH
+#---- method 4 ROHs
+# load("../ROHs_plink_maf05.Rdata")
+# setnames(ROH, c("CHR", "KB"), c("chr", "kb"))
+# setkey(ROH, IID, chr, start, end)
+# all_methods[[4]] = ROH
+```
+
+### method comparison all ROHs
+
+```{r}
+method_comparison = list()
+
+for ( i in 1:(length(method_list)-1)){
+  for (j in (i+1):length(method_list)){
+    comparison = compare_methods(all_methods[[i]], all_methods[[j]])
+    comparison[["method1_name"]] = method_list[i]
+    comparison[["method2_name"]] = method_list[j]
+    method_comparison = c(method_comparison, list(comparison))
+  }
+}
+method_comparison = rbindlist(method_comparison)
+
+method_comparison = method_comparison[, .(method1_name, method2_name, m1_nseg, m2_nseg,
+                                          m1_med, m2_med, m1_n_match, m2_n_match,
+                                          m1_totlen_match, m2_totlen_match,
+                                          m1_med_match, m1_med_nomatch, 
+                                          m2_med_match, m2_med_nomatch)] 
+
+colnames_ = c("M1", "M2", "M1 n. ROH", "M2 n. ROH",
+              "M1 median ROH len", "M2 median ROH len",
+              "M1 n. corroborated ROHs (%)", "M2 n. corroborated ROHs (%)",
+              "M1 total ROH len corroborated (%)", 
+              "M2 total ROH len corroborated (%)",
+              "M1 median len of corroborated ROHs (kb)",
+              "M1 median len of uncorroborated ROHs (kb)",
+              "M2 median len of corroborated ROHs (kb) ",
+              "M2 median len of uncorroborated ROHs (kb)")
+
+method_comparison %>%
+  kbl(col.names=colnames_) %>%
+  kable_styling() %>%
+  scroll_box(width = "100%", height = "100%")
+
+```
+
+### method comparison, roh threshold 1.0mb
+
+```{r}
+method_comparison = list()
+
+for ( i in 1:(length(method_list)-1)){
+  for (j in (i+1):length(method_list)){
+    comparison = compare_methods(all_methods[[i]][kb > 1000, ], 
+                                 all_methods[[j]][kb > 1000, ])
+    comparison[["method1_name"]] = method_list[i]
+    comparison[["method2_name"]] = method_list[j]
+    method_comparison = c(method_comparison, list(comparison))
+  }
+}
+method_comparison = rbindlist(method_comparison)
+
+method_comparison = method_comparison[, .(method1_name, method2_name, m1_nseg, m2_nseg,
+                                          m1_med, m2_med, m1_n_match, m2_n_match,
+                                          m1_totlen_match, m2_totlen_match,
+                                          m1_med_match, m1_med_nomatch, 
+                                          m2_med_match, m2_med_nomatch)] 
+
+method_comparison %>%
+  kbl(col.names=colnames_) %>%
+  kable_styling() %>%
+  scroll_box(width = "100%", height = "100%")
+
+```
+
+### method comparison, roh threshold 1.5mb
+
+```{r}
+method_comparison = list()
+
+for ( i in 1:(length(method_list)-1)){
+  for (j in (i+1):length(method_list)){
+    comparison = compare_methods(all_methods[[i]][kb > 1500, ], 
+                                 all_methods[[j]][kb > 1500, ])
+    comparison[["method1_name"]] = method_list[i]
+    comparison[["method2_name"]] = method_list[j]
+    method_comparison = c(method_comparison, list(comparison))
+  }
+}
+method_comparison = rbindlist(method_comparison)
+
+method_comparison = method_comparison[, .(method1_name, method2_name, m1_nseg, m2_nseg,
+                                          m1_med, m2_med, m1_n_match, m2_n_match,
+                                          m1_totlen_match, m2_totlen_match,
+                                          m1_med_match, m1_med_nomatch, 
+                                          m2_med_match, m2_med_nomatch)] 
+
+method_comparison %>%
+  kbl(col.names=colnames_) %>%
+  kable_styling() %>%
+  scroll_box(width = "100%", height = "100%")
+
+```
+
+### method comparison, roh threshold 2.0mb
+
+```{r}
+method_comparison = list()
+
+for ( i in 1:(length(method_list)-1)){
+  for (j in (i+1):length(method_list)){
+    comparison = compare_methods(all_methods[[i]][kb > 2000, ], 
+                                 all_methods[[j]][kb > 2000, ])
+    comparison[["method1_name"]] = method_list[i]
+    comparison[["method2_name"]] = method_list[j]
+    method_comparison = c(method_comparison, list(comparison))
+  }
+}
+method_comparison = rbindlist(method_comparison)
+
+method_comparison = method_comparison[, .(method1_name, method2_name, m1_nseg, m2_nseg,
+                                          m1_med, m2_med, m1_n_match, m2_n_match,
+                                          m1_totlen_match, m2_totlen_match,
+                                          m1_med_match, m1_med_nomatch, 
+                                          m2_med_match, m2_med_nomatch)] 
+
+method_comparison %>%
+  kbl(col.names=colnames_) %>%
+  kable_styling() %>%
+  scroll_box(width = "100%", height = "100%")
+
+```
+
+### method comparison froh
+
+```{r, fig.width=12, warning=FALSE}
+fsnp = fread("./F.ibc")
+fsnp = fsnp[, .(IID, fsnp=Fhat3)]
+fsnp[ fsnp <0, fsnp := 0 ]
+load("./rare_hom.Rdata")
+rare_hom = rare_hom[batch_disc==0 & hwe_disc==0 & ctl_disc ==0 & sex_disc==0,
+                    .(n_rare_hom=.N), by=IID]
+froh = merge(fsnp, rare_hom, by="IID", all=TRUE)
+
+for (i in 1:length(all_methods)){
+  froh_ = all_methods[[i]][ , .(froh = sum(kb)), by=IID]
+  setnames(froh_, "froh", method_list[i])
+  froh = merge(froh, froh_, by="IID", all=TRUE)
+}
+
+for( i in colnames(froh) ) froh[is.na(get(i)), c(i) := 0] ; 
+
+names = c("Fsnp", "N. hom. RV", "Froh IBDLD (MAF 0.01)", "Froh IBDLD (MAF 0.05)", "Froh Plink")
+dt = as.data.table(expand.grid(names, names))
+dt$Var1 = factor(dt$Var1, levels = rev(names))
+dt$Var2 = factor(dt$Var2, levels = names)
+dt$facet = "all individuals"
+dt$cor = froh[, -c("IID")] |>  cor() 
+
+dt2 = copy(dt)
+dt2$facet = "individuals with Fsnp > 0 (n=6,6676)"
+dt2$cor = froh[fsnp > 0, -c("IID")] |>  cor() 
+
+dt = rbind(dt, dt2)
+ggplot(dt, aes(x=Var1, y=Var2, fill=cor)) + geom_tile(color="black") + 
+      geom_text(aes(label=signif(cor, digits=2))) +
+      facet_wrap(vars(facet), nrow=1) + 
+      scale_fill_gradient( high = 'dodgerblue4', low = 'white', limits = c(0, 1)) + 
+      cowplot::theme_cowplot() + theme(axis.text.x=element_text(angle=45, hjust=1), legend.position="none") + 
+      labs(x="", y="", fill="correlation")
+
+```
+
+
