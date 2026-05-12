@@ -1,0 +1,149 @@
+---
+title: ''
+output:
+  html_document:
+    code_folding: hide
+---
+
+*  n = 773480 autosomal variants in the chip
+*  n = 737432 after QC for batch disc, hwe disc, ctl disc, sex disc
+*  n = 737029 with an annotation
+*  n = 720841 with MAF > 0 in our sample (some variants have no alt alleles in our sample of 23004)
+*  n = 625857 with at least 1 ind. minor allele homozygous 
+
+
+* each variant can have more than 1 annotation (because it can appear in diff transcripts, alternate splicings, overlapping genes, etc...)
+* we keep the "most severe" annotation per variant. this uses the VEP default rankings of how impactful a variant effect is and keeps the one expected to be most imapactful. does not take into account any properties of the transcript / gene product.
+
+
+```{r}
+library(data.table)
+load("most_severe.Rdata")
+
+most_severe = most_severe[ ! is.na(impact), ]
+most_severe[, SIFT := as.numeric(SIFT)]
+most_severe[Consequence == "missense_variant" , Consequence := "missense_tolerated"]
+most_severe[Consequence == "missense_tolerated" & SIFT <= 0.05, 
+            Consequence := "missense_not_tolerated"]
+most_severe[Consequence == "missense_not_tolerated" , impact := "HIGH"]
+
+most_severe = most_severe[batch_disc==0 & hwe_disc ==0 & ctl_disc==0 & sex_disc == 0 & indel==0, ]
+rm_cols = colnames(most_severe)
+rm_cols = rm_cols[!rm_cols %in% c("CHR", "POS", "Consequence", "impact", "frq")]
+most_severe[, c(rm_cols) := NULL]
+
+# mqc = fread("../clsa_mqc_v3.txt")
+# mqc = mqc[batch_disc==0 & hwe_disc ==0 & ctl_disc==0 & sex_disc == 0,  .(CHR=chromosome, POS = position)]
+# setkey(mqc, CHR, POS)
+# most_severe = merge(mqc, most_severe)
+# rm(mqc)
+
+load("../variant_level_roh/variant_roh_count.Rdata")
+most_severe = merge(most_severe, SNPs)
+rm(SNPs)
+
+```
+
+#### roh count by impact
+
+```{r}
+rbind(most_severe[frq < 0.01 & mah_count > 0 & impact=="HIGH", 
+            .(type="predicted deleterious", N = .N, median_MAF = median(frq), MAH_count_total = sum(mah_count), 
+              ROH_count_total = sum(roh_count), mean_ROH_ratio = mean(roh_count/mah_count))],
+      most_severe[frq < 0.01 & mah_count > 0 & impact!= "HIGH",
+            .(type="other", N = .N, median_MAF = median(frq), MAH_count_total = sum(mah_count), 
+              ROH_count_total = sum(roh_count), mean_ROH_ratio = mean(roh_count/mah_count))]
+)
+```
+
+```{r}
+library(ggplot2)
+library(ks)
+d1 = most_severe[ frq < 0.01 & impact != "HIGH" & mah_count > 0, frq]
+d2 = most_severe[ frq < 0.01 & impact == "HIGH" & mah_count > 0, frq]
+bde1 = kde.boundary(d1, xmax=0.01)
+bde2 = kde.boundary(d2, xmax=0.01)
+bde1 = data.frame(x=bde1$eval.points, y=bde1$estimate)
+bde2 = data.frame(x=bde2$eval.points, y=bde2$estimate)
+bde1 = bde1[2:(nrow(bde1)-1), ]
+bde2 = bde2[2:(nrow(bde2)-1), ]
+bde1$type = "other (n=18,821)"
+bde2$type = "predicted deleterious\n(n=2,060)"
+
+plot = rbind(bde1, bde2)
+
+ggplot(plot) + 
+  geom_line(aes(x=x, y=y, color=type)) + 
+  theme_bw() + labs(x="MAF", y="density", color="variant type") + 
+  theme(axis.text.y=element_blank(),
+        axis.ticks.y=element_blank())
+
+ggsave(file="MAF_distribution.png", width=8, height=4)
+```
+#### missense
+
+```{r}
+most_severe[(Consequence == "missense_tolerated" | Consequence == "missense_not_tolerated") &
+              frq < 0.01 & mah_count > 0, 
+            .(N = .N, median_MAF = median(frq), MAH_count_total = sum(mah_count), 
+              ROH_count_total = sum(roh_count), mean_ROH_ratio = mean(roh_count/mah_count)), by=Consequence]
+```
+
+#### variant consequences (variants with MAF > 0, n = 720841)
+
+```{r}
+most_severe[ frq > 0 , .(median_MAF = median(frq), impact=unique(impact), n_var = .N), by=Consequence ][ order(-n_var)]
+```
+
+
+#### variant consequences (variants with at least 1 ind homozygous, n = 625857)
+
+```{r}
+most_severe[ mah_count > 0 , .(median_MAF = median(frq), impact=unique(impact), n_var = .N), by=Consequence ][order(-n_var)]
+```
+
+<!-- #### expected roh ratio -->
+<!-- ```{r} -->
+<!-- # function to predict roh ratio based off MAF -->
+<!-- #these values are in ../variant_level_roh/roh_ratio.txt -->
+<!-- maf = c(0, 0.007926775 ,0.013574943,0.017358130,0.021139064,0.025277968,0.030076351,0.035872549,0.043081477,0.052294881,0.064647460,0.081223722,0.102895076,0.130300699,0.163828672,0.203570282,0.248306625,0.298167245,0.352434189,0.410060744,0.469760575,1) -->
+<!-- ratio = c(0.110986561, 0.110986561,0.127082787,0.116104795,0.108259168,0.096871889,0.088443474,0.077371452,0.067328981,0.057341119,0.047515907,0.039160650,0.034348904,0.027629029,0.022098752,0.016855152,0.014667884,0.011999133,0.010001701,0.008801365,0.007788943,0.007788943) -->
+<!-- roh_ratio = function(x){ -->
+<!--   index = which(maf > x)[1] -->
+<!--   if (index == 1) {  -->
+<!--     return (ratio[1]) -->
+<!--   }else { -->
+<!--     x1 = maf[index-1] -->
+<!--     x2 = maf[index] -->
+<!--     step_x = (x-x1)/(x2 - x1) -->
+<!--     step_y = ratio[index] - ratio[index - 1] -->
+<!--     return(ratio[index-1] + step_x * step_y) -->
+<!--   } -->
+<!-- } -->
+
+<!-- most_severe[ , expected_roh_ratio := sapply(frq, roh_ratio)] -->
+<!-- most_severe[ , expected_roh_count := expected_roh_ratio * mah_count] -->
+<!-- ``` -->
+
+#### individuals homozygous for a predicted deleterious variant
+
+* any variant with impact = HIGH , or a missense variant predicted not tolerated by SIFT is considered "potentially deleterious" 
+
+```{r}
+load("../rare_hom.Rdata")
+rare_hom = rare_hom[hwe_disc == 0 & ctl_disc ==0 & sex_disc == 0 , ]
+# not realy true plof
+plof = rare_hom[ impact=="HIGH" | SIFT < 0.05, ]
+plof[, .(n_var = length(unique(rs_id)), n_ind = length(unique(IID))), by=Consequence]
+```
+
+#### ROH levels for ind. homozygous for a preicted deleterious variant
+
+```{r}
+load("../individual_level_roh/ROH_indiv.Rdata")
+ROH_indiv = ROH_indiv[.(unique(plof$IID))]
+ROH_indiv[, summary(nseg)]
+ROH_indiv[, summary(longest)]
+ROH_indiv[, summary(sum / (3*10^6))]
+```
+

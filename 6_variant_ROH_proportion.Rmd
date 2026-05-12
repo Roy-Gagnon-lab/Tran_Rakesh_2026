@@ -1,0 +1,104 @@
+---
+title: ''
+output: 
+  html_document:
+    code_folding: hide
+---
+
+
+*  n = 794409 total number of variants on axiom array 
+*  n = 737433 autosomal variants after QC for batch disc, hwe disc, ctl disc, sex disc
+*  n = 643828 after only including variants with at least 1 individual homozygous for minor allele
+
+# ROH counts 
+* this table shows each variant (by CHR/POS) along with 'mah_count' and 'roh_count'
+  * the 'mah_count' is number of individuals in our sample that are homozygous for the minor allele, the 'roh_count' is the number of these individuals who are homozygous for the minor allele for whom the locus is within a ROH
+  
+```{r}
+library(data.table)
+
+
+#MAF from plink
+frq = fread("../plink.frq", select="MAF")
+#marker QC from CLSA
+mqc = fread("../clsa_mqc_v3.txt", select=c("batch_disc", "hwe_disc", "ctl_disc", "sex_disc"))
+mqc = mqc[batch_disc!=0 | hwe_disc !=0 | ctl_disc!=0 | sex_disc != 0,  , which=TRUE]
+#variable is called "SNPs"
+load("./variant_roh_count.Rdata")
+
+SNPs$frq = frq
+SNPs = SNPs[ - mqc, ]
+
+#include only the SNPs that have at least 1 ind. homozygous for minor allele
+SNPs = SNPs[ mah_count > 0 ,]
+SNPs[, frq_bin := cut(frq, quantile(frq, seq(0,1,0.05)), include.lowest=TRUE)]
+print(SNPs)
+```
+
+
+# ratio of sums
+* divide the variants into bins by MAF. For each bin calculate a ratio of the sums of 'mah_count' and 'roh_count'
+
+```{r}
+library(ggplot2)
+binned = SNPs[ , .(mah = sum(mah_count), roh=sum(roh_count), n=.N,
+                   median_frq = median(frq)), by=frq_bin]
+binned[ , ratio := roh / mah]
+
+ggplot(binned) + 
+  geom_point(aes(x=median_frq, y=ratio), color="blue") +
+  geom_line(aes(x=median_frq, y=ratio), color="blue") + 
+  theme_bw() + labs(x="MAF", y="ROH ratio")
+
+print(binned[order(frq_bin)])
+# fwrite(binned[order(frq_bin)], file="roh_ratio.txt")
+```
+
+# mean of ratios
+*for each variant first divide to get a 'roh proportion' (as described in paper) then get mean of these 'roh proportion' for each variant in the bin (same MAF bins)
+```{r}
+SNPs[, ratio := roh_count / mah_count]
+binned = SNPs[ , .(ratio = mean(roh_count/mah_count), sd=mean(roh_count/mah_count), n=.N,
+                   median_frq = median(frq)), by=frq_bin]
+
+ggplot(binned) + 
+  # geom_segment(aes(x=median_frq, xend=median_frq, y=(ratio - sd), yend = (ratio + sd))) + 
+  geom_point(aes(x=median_frq, y=ratio), color="blue") +
+  geom_line(aes(x=median_frq, y=ratio), color="blue") + 
+  theme_bw() + labs(x="MAF", y="ROH ratio")
+
+ggsave(filename="roh_ratio_figure.png", width=6, height=4)
+print(binned[order(frq_bin)])
+# fwrite(binned[order(frq_bin)], file="roh_ratio.txt")
+```
+
+# mean ROH lengths
+
+* get mean ROH lengths for all variants
+* this relationship could be explained by the fact that the lower MAF variants give higher HBD probability - so they are giving the 'evidence' to call shorter ROHs that would not other wise be declared ROHs. and the rarer variants in the chip are clustered together in protein coding areas of interest while the higher MAF variants are more evenly spread around and in regions of lower density where ROHs might appear longer. Also why the MAF < 0.01 variants that were not included for ROH calling are found in the longest ROHs
+
+```{r}
+SNPs_ = SNPs[roh_count > 0, ]
+SNPs_[, frq_bin := cut(frq, quantile(frq, seq(0,1,0.05)), include.lowest=TRUE)]
+
+binned = SNPs_[, .(mean_ROH_len = mean(unlist(ROH_lens)), 
+                  median_ROH_len = median(unlist(ROH_lens)),
+                  median_frq = median(frq)), by=frq_bin]
+
+ggplot(binned) +
+  geom_point(aes(x=median_frq, y=mean_ROH_len), color="blue") +
+  geom_line(aes(x=median_frq, y=mean_ROH_len), color="blue") +
+  theme_bw() + labs(x="MAF", y="mean ROH len (Kb)")
+
+print(binned[order(frq_bin)])
+# fwrite(binned[order(frq_bin)], file="roh_ratio.txt")
+```
+
+# median ROH lengths
+
+```{r}
+ggplot(binned) +
+  geom_point(aes(x=median_frq, y=median_ROH_len), color="blue") +
+  geom_line(aes(x=median_frq, y=median_ROH_len), color="blue") +
+  theme_bw() + labs(x="MAF", y="median ROH len (Kb)")
+```
