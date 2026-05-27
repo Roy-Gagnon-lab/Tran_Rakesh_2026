@@ -67,17 +67,17 @@ row.names(out) = c("Founder prov.", "other prov.", "all prov.")
 
 out %>%
   kbl(col.names=c("age", "sex(male%)")) %>%
-  kable_styling(bootstrap_options = c("striped", "hover")) %>%
-  scroll_box(width = "100%", height = "100%")
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width=FALSE) 
 ```
 
-```{r}
+```{r, results='as.is'}
 out=list()
 out2=list()
+cols= c("mean froh (SD)", "median froh (IQR)", "mean no. ROHs (SD)", "median no. ROHs (IQR)", "n. ind. without ROH", "median ROH len (pooled)")
 
 for (i in 1:4){
   ROHlen = c(500, 1000, 1500, 3000)[i]
-  # cat (paste0("## ROH>",ROHlen,"kb\n"))
+  # cat (paste0("### ROH>",ROHlen,"kb\n"))
   ROH_indiv = ROH_by_indiv(ROHlen)
 
   #froh mean
@@ -95,13 +95,18 @@ for (i in 1:4){
   ROH_indiv[.(founder), mean_(nseg)],
   ROH_indiv[.(nonfndr), mean_(nseg)],
   ROH_indiv[ , mean_(nseg)] )
-  #individuals without ROH 
+    #no. ROHs median
   out[[4]] = c(
+  ROH_indiv[.(founder), median_(nseg)],
+  ROH_indiv[.(nonfndr), median_(nseg)],
+  ROH_indiv[ , mean_(nseg)] )
+  #individuals without ROH 
+  out[[5]] = c(
   ROH_indiv[.(founder), ][longest==0, .N],
   ROH_indiv[.(nonfndr), ][longest==0, .N],
   ROH_indiv[longest==0, .N] )
   #median ROHlen (pooled)
-  out[[5]] = c(
+  out[[6]] = c(
   ROH[.(founder),][kb >= ROHlen, median_(kb)],
   ROH[.(nonfndr),][kb >= ROHlen, median_(kb)],
   ROH[kb >= ROHlen, median_(kb)]
@@ -109,48 +114,14 @@ for (i in 1:4){
 
   out = data.frame(out)
   row.names(out) =c("Founder prov.", "other prov.", "all prov.")
-  out2[[i]] = out
+  cat("\n\n", paste0("### ROH > ", ROHlen, "kb"), "\n\n")
+  
+  kbl(out, col.names=cols) %>%
+  kable_styling(bootstrap_options = c("striped", "hover")) %>%
+  scroll_box(width = "100%", height = "100%") %>%
+  print()
+
 }
-```
-
-# ROH > 500kb 
-```{r}
-cols= c("mean froh (SD)", "median froh (IQR)", "mean no. ROHs (SD)", "median no. ROHs (IQR)", "n. ind. without ROH", "median ROH len (pooled)")
-
-out2[[1]] %>%
-  kbl(col.names=cols) %>%
-  kable_styling(bootstrap_options = c("striped", "hover")) %>%
-  scroll_box(width = "100%", height = "100%")
-```
-
-# ROH > 1000kb 
-```{r}
-cols= c("mean froh (SD)", "median froh (IQR)", "mean no. ROHs (SD)", "median no. ROHs (IQR)", "n. ind. without ROH", "median ROH len (pooled)")
-
-out2[[2]] %>%
-  kbl(col.names=cols) %>%
-  kable_styling(bootstrap_options = c("striped", "hover")) %>%
-  scroll_box(width = "100%", height = "100%")
-```
-
-# ROH > 1500kb 
-```{r}
-cols= c("mean froh (SD)", "median froh (IQR)", "mean no. ROHs (SD)", "median no. ROHs (IQR)", "n. ind. without ROH", "median ROH len (pooled)")
-
-out2[[3]] %>%
-  kbl(col.names=cols) %>%
-  kable_styling(bootstrap_options = c("striped", "hover")) %>%
-  scroll_box(width = "100%", height = "100%")
-```
-
-# ROH > 3000kb 
-```{r}
-cols= c("mean froh (SD)", "median froh (IQR)", "mean no. ROHs (SD)", "median no. ROHs (IQR)", "n. ind. without ROH", "median ROH len (pooled)")
-
-out2[[4]] %>%
-  kbl(col.names=cols) %>%
-  kable_styling(bootstrap_options = c("striped", "hover")) %>%
-  scroll_box(width = "100%", height = "100%")
 ```
 
 ```{r}
@@ -170,7 +141,7 @@ boxplot_ = function(dt, x_, y_, ylim_ , fill_, xlab_, ylab_, glab_){
 }
 ```
 
-#### boxplots age & sex
+## boxplots age & sex
 ```{r, warning=FALSE}
 ROH_indiv = ROH_by_indiv(500)
 boxplot_(ROH_indiv, x_ = "age_group", y_ = "froh", ylim_ = c(0,0.01), fill_ = "sex", xlab_ = "Age (years)", ylab_ = expression(F[ROH]) ,glab_ = "Sex")
@@ -183,7 +154,7 @@ boxplot_(ROH_indiv, x_ = "age_group", y_ = "longest", ylim_ = c(0,10000),fill_ =
 ```
 
 
-#### boxplots prov & sex
+## boxplots prov & sex
 ```{r, warning=FALSE}
 boxplot_(ROH_indiv, x_ = "prov", y_ = "froh", ylim_ = c(0,0.01), fill_ = "sex", xlab_ = "Province", ylab_ = expression(F[ROH]) ,glab_ = "Sex") 
 ```
@@ -195,7 +166,7 @@ boxplot_(ROH_indiv, x_ = "prov", y_ = "longest", ylim_ = c(0,10000), fill_ = "se
 ```
 
 
-#### boxplots prov & age 
+## boxplots prov & age 
 
 ```{r, warning=FALSE}
 boxplot_(ROH_indiv, x_ = "prov", y_ = "froh", ylim_ = c(0,0.01), fill="age_group", xlab_ = "Province", ylab_ = expression(F[ROH]) ,glab_ = "Age") 
@@ -207,7 +178,7 @@ boxplot_(ROH_indiv, x_ = "prov", y_ = "nseg", ylim_ = c(0,20), fill="age_group",
 boxplot_(ROH_indiv, x_ = "prov", y_ = "longest", ylim_ = c(0,10000), fill="age_group", xlab_ = "Province", ylab_ = "longest ROH Segment" ,glab_ = "Age") 
 ```
 
-#### boxplots froh only 
+## boxplots froh only 
 ```{r, warning=FALSE, fig.height=10}
 p1=boxplot_(ROH_indiv, x_ = "age_group", y_ = "froh", ylim_ = c(0,0.01), fill_ = "sex", xlab_ = "Age (years)", ylab_ = expression(F[ROH]) ,glab_ = "Sex")
 p2=boxplot_(ROH_indiv, x_ = "prov", y_ = "froh", ylim_ = c(0,0.01), fill_ = "sex", xlab_ = "Province", ylab_ = expression(F[ROH]) ,glab_ = "Sex") 

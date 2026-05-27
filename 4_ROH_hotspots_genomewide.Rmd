@@ -5,22 +5,15 @@ output:
     code_folding: hide
 ---
 
-```{r setup, include=FALSE}
-
-```
-
-
 ```{r}
 library(data.table)
- 
-load("./ROHs_IBDLD_maf01.Rdata")
-head(ROH)
 
 # get count of ROHs in sliding window across each chromosome. will use this data for the hotspot plots
 # window size = 500kb, step size = 250kb
-ROH_windows_list = function(ROH, winsize=500000, stepsize=250000){
+ROH_hotspots = function(ROH, winsize=500000, stepsize=250000){
+  n_ind = length(unique(ROH$IID))
   ROH_windows = list()
-  
+
   for (chr_ in 1:22){
     # will use the end position of the ROH closest to the end of the chromosome as the end position
     # and add one extra window at the end
@@ -34,18 +27,7 @@ ROH_windows_list = function(ROH, winsize=500000, stepsize=250000){
       slice = ROH[(chr==chr_) & (start < winend) & (end > winstart), ]
       ROH_windows[[chr_]][[i + 1]] = slice$kb
     }
-  }
-  return(ROH_windows)
-}
 
-# The ROH_windows variable is a list of lists. first list is for each chromosome. 
-  # the nested list inside for each chromosome contains a vector for each window.
-  # the windows are not labelled bc. can get the position by multiplying the index of the list by the step size
-  # the vector for each window is a vector with the length of each ROH that overlaps that window
-  # i left it in this list fomat so it woudl be easier if wewanted to go back and try a diff length threshold
-#  go through the list and put it all into one data table :
-ROH_windows_dt = function(ROH_windows){
-for (i in 1:22){
     len = length(ROH_windows[[i]]) -1
     ROH_windows[[i]] =
       data.frame(start = (0:len)*stepsize,
@@ -56,71 +38,59 @@ for (i in 1:22){
                  prop1mb = sapply(ROH_windows[[i]], function(x) mean(x > 1000)))
   }
   ROH_windows = rbindlist(ROH_windows, idcol="chr")
-  ROH_windows[, proportion := count / nsamples]
+  ROH_windows[, proportion := count / n_ind]
+  ROH_windows[, proportion := NA_real_]
+  ROH_windows[count != 0 , percentile := rank(count)/.N]
   return(ROH_windows)
 }
-# save(ROH_windows, file="ROH_windows_step250kb_win500kb.Rdata")
-# load("ROH_windows_step250kb_win500kb.Rdata")
-
 ```
 
-
-```{r, include=FALSE}
-#----- Load data (R workspace) -----#
-load("Project01_Figure1.Rdata")
-```
-
-```{r, eval=FALSE}
+```{r}
 load("ROHs_IBDLD_maf01.Rdata")
 setkey(ROH, IID, chr, start, end)
-```
+ROH_win500kb = ROH_hotspots(ROH)
+cutoff <- ROH_windows[count > 0, quantile(proportion, 0.99)] 
 
 
-```{r, fig.width=12}
-akeplot = function(dt) {
-  
-dt$window_number = 1:nrow(dt)
-dt$color_group = factor(dt$chr %% 2)
-dt = dt %>% group_by(chr) %>%    # For labeling chromosomes on x-axis
-  mutate(chr_midpoint = median(window_number),
-         chr_end = max(window_number))
+makeplot = function(dt) {  
+  dt[, xindex := 1:.N]
+  dt[, color := factor()]
+color_group = factor(dt$chr %% 2)
+    dt = dt %>% group_by(chr) %>%    # For labeling chromosomes on x-axis
+      mutate(chr_midpoint = median(window_number),
+            chr_end = max(window_number))
 
-# Assign percentiles (0 to 1)
-dt$percentile = rank(dt$proportion/length(dt$proportion))
-top_percentile <- dt[dt$percentile >= 0.99, ]; table(top_percentile$chr)
-bottom_percentile=dt %>%
-  filter(proportion != 0) %>%
-  slice_min(percentile, prop = 0.01) # keep lowest 1% by percentile
-cutoff <- quantile(dt$proportion, probs = 0.99, na.rm = TRUE)
-#cutoff2 <- quantile(dt$proportion, probs = 0.999, na.rm = TRUE)
-
-
-p = ggplot(data = dt, aes(x = window_number, y = proportion, color = color_group)) + 
-  geom_point() + 
-  scale_color_manual(values = c("#7e03a8", "#f89540")) +
-  # scale_color_manual(values = c("#00A08A", "#F2AD00")) + 
-  # scale_color_brewer(palette="Accent") +
-  scale_x_continuous(
-    breaks = dt$chr_midpoint, labels = dt$chr) + 
-  scale_y_continuous(
-    name = "Proportion of individuals with ROH (%)",
-    trans = scales::pseudo_log_trans(sigma = 0.5), breaks = c(0, 0.5, 1, 2, 4, 6)) + 
-
-  # Windows with highest proportions of individuals with ROHs (top x percentile)
-  geom_hline(yintercept = cutoff, linetype = "dashed", color = "black", linewidth = 1) + 
-
-  # # To indicate where chromosomes separate
-  # geom_vline(data = df_figure, aes(xintercept = chr_end), linetype = "solid", color = "grey10", linewidth = 0.05) + 
-
-  labs(x = "Chromosome") + 
-  theme_bw() + 
-  theme(
-    axis.text.x = element_text(size = 11),  # x-axis tick labels
-    axis.text.y = element_text(size = 11),  # y-axis tick labels
-    legend.position = "none" 
-  ) 
+    p = ggplot(data = dt, aes(x = window_number, y = proportion, color = color_group)) + 
+      geom_point() + 
+      scale_color_manual(values = c("#7e03a8", "#f89540")) +
+      scale_x_continuous(breaks = dt$chr_midpoint, labels = dt$chr) + 
+      scale_y_continuous(
+        name = "Proportion of individuals with ROH (%)",
+        trans = scales::pseudo_log_trans(sigma = 0.5), breaks = c(0, 0.5, 1, 2, 4, 6)) + 
+      geom_hline(yintercept = cutoff, linetype = "dashed", color = "black", linewidth = 1) + 
+      labs(x = "Chromosome") + 
+      theme_bw() + 
+      theme(
+        axis.text.x = element_text(size = 11),  # x-axis tick labels
+        axis.text.y = element_text(size = 11),  # y-axis tick labels
+        legend.position = "none" 
+      ) 
 return(p)
 }
 ```
 
+# ROH hotspot plot
+
+```{r}
+
+```
+# ROH hotspot plot (by province)
+#### QC + NFL (founder)
+#### rest (outbred)
+# ROH hotspot plot (by sex)
+#### male
+#### female
+# ROH hotspot table (top 1%)
+
+# ROH hotspot table (bottom 1%)
 
