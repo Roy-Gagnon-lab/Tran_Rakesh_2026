@@ -38,10 +38,28 @@ ROH_hotspots = function(ROH, winsize=500000, stepsize=250000){
                  prop1mb = sapply(ROH_windows[[i]], function(x) mean(x > 1000)))
   }
   ROH_windows = rbindlist(ROH_windows, idcol="chr")
-  ROH_windows[, proportion := count / n_ind]
-  ROH_windows[, proportion := NA_real_]
-  ROH_windows[count != 0 , percentile := rank(count)/.N]
   return(ROH_windows)
+}
+
+makeplot = function(dt, cutoff) {  
+  dt[, xindex := 1:.N]
+  xaxis = dt[, mid = median(xindex), by=chr]
+  p = ggplot(data = dt, aes(x = xindex, y = proportion, color = factor(chr %/% 2))) + 
+    geom_point() + 
+    scale_color_manual(values = c("#7e03a8", "#f89540")) +
+    scale_x_continuous(breaks = xaxis$mid, labels = xaxis$chr) + 
+    scale_y_continuous(
+      name = "Proportion of individuals with ROH (%)",
+      trans = scales::pseudo_log_trans(sigma = 0.5), breaks = c(0, 0.5, 1, 2, 4, 6)) + 
+    geom_hline(yintercept = cutoff, linetype = "dashed", color = "black", linewidth = 1) + 
+    labs(x = "Chromosome") + 
+    theme_bw() + 
+    theme(
+      axis.text.x = element_text(size = 11),  # x-axis tick labels
+      axis.text.y = element_text(size = 11),  # y-axis tick labels
+      legend.position = "none" 
+    ) 
+return(p)
 }
 ```
 
@@ -49,40 +67,22 @@ ROH_hotspots = function(ROH, winsize=500000, stepsize=250000){
 load("ROHs_IBDLD_maf01.Rdata")
 setkey(ROH, IID, chr, start, end)
 ROH_win500kb = ROH_hotspots(ROH)
-cutoff <- ROH_windows[count > 0, quantile(proportion, 0.99)] 
-
-
-makeplot = function(dt) {  
-  dt[, xindex := 1:.N]
-  dt[, color := factor()]
-color_group = factor(dt$chr %% 2)
-    dt = dt %>% group_by(chr) %>%    # For labeling chromosomes on x-axis
-      mutate(chr_midpoint = median(window_number),
-            chr_end = max(window_number))
-
-    p = ggplot(data = dt, aes(x = window_number, y = proportion, color = color_group)) + 
-      geom_point() + 
-      scale_color_manual(values = c("#7e03a8", "#f89540")) +
-      scale_x_continuous(breaks = dt$chr_midpoint, labels = dt$chr) + 
-      scale_y_continuous(
-        name = "Proportion of individuals with ROH (%)",
-        trans = scales::pseudo_log_trans(sigma = 0.5), breaks = c(0, 0.5, 1, 2, 4, 6)) + 
-      geom_hline(yintercept = cutoff, linetype = "dashed", color = "black", linewidth = 1) + 
-      labs(x = "Chromosome") + 
-      theme_bw() + 
-      theme(
-        axis.text.x = element_text(size = 11),  # x-axis tick labels
-        axis.text.y = element_text(size = 11),  # y-axis tick labels
-        legend.position = "none" 
-      ) 
-return(p)
-}
+ROH_win500kb[, proportion := NA_real_]
+ROH_win500kb[count > 0, proportion := count / n_ind]
+ROH_win500kb[count > 0 , percentile := rank(count)/.N]
+cutoff <- ROH_win500kb[count > 0, quantile(proportion, 0.99)] 
 ```
 
 # ROH hotspot plot
 
 ```{r}
+makeplot(ROH_win500kb)
+```
 
+# ROH hotspot plot (ROH > 1.5Mb)
+```{r}
+ROH_win1500kb = ROH_hotspots(ROH[kb > 1500, ])
+cutoff <- ROH_windows[count > 0, quantile(proportion, 0.99)] 
 ```
 # ROH hotspot plot (by province)
 #### QC + NFL (founder)
