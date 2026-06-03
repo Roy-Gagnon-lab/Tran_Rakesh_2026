@@ -2,11 +2,32 @@
 title: ''
 output: 
   html_document:
+    toc: true
     code_folding: hide
 ---
 
+```{css, echo=FALSE}
+{
+  overflow-x:scroll;
+  white-space: nowrap;
+}
+img {
+  max-width: none;
+}
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  warning = FALSE, 
+  message = FALSE, 
+  fig.width = 20,
+  fig.height= 5
+)
+```
+
 ```{r}
 library(data.table)
+library(ggplot2)
 
 # get count of ROHs in sliding window across each chromosome. will use this data for the hotspot plots
 # window size = 500kb, step size = 250kb
@@ -28,36 +49,39 @@ ROH_hotspots = function(ROH, winsize=500000, stepsize=250000){
       ROH_windows[[chr_]][[i + 1]] = slice$kb
     }
 
-    len = length(ROH_windows[[i]]) -1
-    ROH_windows[[i]] =
+    len = length(ROH_windows[[chr_]]) -1
+    ROH_windows[[chr_]] =
       data.frame(start = (0:len)*stepsize,
                  end = ((0:len)*stepsize) + winsize,
-                 count = sapply(ROH_windows[[i]], length),
-                 median = sapply(ROH_windows[[i]], median),
-                 mean = sapply(ROH_windows[[i]], mean),
-                 prop1mb = sapply(ROH_windows[[i]], function(x) mean(x > 1000)))
+                 count = sapply(ROH_windows[[chr_]], length),
+                 median = sapply(ROH_windows[[chr_]], median),
+                 mean = sapply(ROH_windows[[chr_]], mean),
+                 prop1500kb = sapply(ROH_windows[[chr_]], function(x) mean(x > 1500)))
   }
   ROH_windows = rbindlist(ROH_windows, idcol="chr")
+  ROH_windows[, proportion := NA_real_]
+  ROH_windows[count > 0, proportion := count / n_ind]
+  ROH_windows[count > 0 , percentile := rank(count)/.N]
   return(ROH_windows)
 }
 
 makeplot = function(dt, cutoff) {  
   dt[, xindex := 1:.N]
-  xaxis = dt[, mid = median(xindex), by=chr]
-  p = ggplot(data = dt, aes(x = xindex, y = proportion, color = factor(chr %/% 2))) + 
+  xaxis = dt[, .(mid = as.integer(median(xindex))), by=chr]
+  p = ggplot(data = dt, aes(x = xindex, y = proportion, color = factor(chr %% 2))) + 
     geom_point() + 
     scale_color_manual(values = c("#7e03a8", "#f89540")) +
     scale_x_continuous(breaks = xaxis$mid, labels = xaxis$chr) + 
     scale_y_continuous(
-      name = "Proportion of individuals with ROH (%)",
-      trans = scales::pseudo_log_trans(sigma = 0.5), breaks = c(0, 0.5, 1, 2, 4, 6)) + 
+      name = "Proportion of individuals with ROH (%)") + 
     geom_hline(yintercept = cutoff, linetype = "dashed", color = "black", linewidth = 1) + 
     labs(x = "Chromosome") + 
     theme_bw() + 
     theme(
       axis.text.x = element_text(size = 11),  # x-axis tick labels
       axis.text.y = element_text(size = 11),  # y-axis tick labels
-      legend.position = "none" 
+      legend.position = "none",
+      panel.grid.major.x=element_blank()
     ) 
 return(p)
 }
@@ -65,32 +89,71 @@ return(p)
 
 ```{r}
 load("ROHs_IBDLD_maf01.Rdata")
-setkey(ROH, IID, chr, start, end)
+setkey(ROH, chr, start, end)
 ROH_win500kb = ROH_hotspots(ROH)
-ROH_win500kb[, proportion := NA_real_]
-ROH_win500kb[count > 0, proportion := count / n_ind]
-ROH_win500kb[count > 0 , percentile := rank(count)/.N]
 cutoff <- ROH_win500kb[count > 0, quantile(proportion, 0.99)] 
 ```
 
 # ROH hotspot plot
 
 ```{r}
-makeplot(ROH_win500kb)
+makeplot(ROH_win500kb, cutoff=cutoff)
 ```
 
 # ROH hotspot plot (ROH > 1.5Mb)
+
 ```{r}
 ROH_win1500kb = ROH_hotspots(ROH[kb > 1500, ])
-cutoff <- ROH_windows[count > 0, quantile(proportion, 0.99)] 
+makeplot(ROH_win1500kb, cutoff=ROH_win1500kb[count > 0 , quantile(proportion, 0.99)])
 ```
+
 # ROH hotspot plot (by province)
-#### QC + NFL (founder)
-#### rest (outbred)
+
+### QC + NFL (founder)
+
+```{r}
+prov = fread("prov.txt")
+founder = prov[WGHTS_PROV_COM == 5 | WGHTS_PROV_COM == 9, ADM_GWAS3_COM]
+nonfndr = prov[!(WGHTS_PROV_COM == 5 | WGHTS_PROV_COM == 9), ADM_GWAS3_COM]
+ROH_win_founder = ROH_hotspots(ROH[IID %in% founder, ])
+makeplot(ROH_win_founder, cutoff=cutoff)
+```
+
+### rest (outbred)
+```{r}
+ROH_win_nonfndr = ROH_hotspots(ROH[IID %in% nonfndr, ])
+makeplot(ROH_win_nonfndr, cutoff=cutoff)
+```
+
 # ROH hotspot plot (by sex)
+
 #### male
+
+```{r}
+males=prov[SEX_ASK_COM == "M", ADM_GWAS3_COM]
+ROH_win_males = ROH_hotspots(ROH[IID %in% males, ])
+makeplot(ROH_win_males, cutoff=cutoff)
+```
+
 #### female
+
+```{r}
+females=prov[SEX_ASK_COM == "F", ADM_GWAS3_COM]
+ROH_win_females = ROH_hotspots(ROH[IID %in% females, ])
+makeplot(ROH_win_females, cutoff=cutoff)
+```
+
 # ROH hotspot table (top 1%)
 
-# ROH hotspot table (bottom 1%)
+```{r}
+p99 = ROH_win500kb[percentile >= 0.99, ]
+p99[, grp := cumsum(start - shift(end, fill = start[1]) > 250000), by = chr]
+p99 = p99[, .(start=min(start), end=max(end), mean_prop=mean(proportion)), by=c("chr", "grp")]
+p99 = 
 
+```
+
+# ROH coldspot table (bottom 1%)
+
+```{r}
+```
