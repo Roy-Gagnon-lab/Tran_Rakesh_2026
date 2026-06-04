@@ -1,0 +1,40 @@
+---
+title: ''
+output: 
+  html_document:
+    toc: true
+    code_folding: hide
+---
+
+
+
+```{r}
+library(data.table)
+
+#load the data tables with the ROH coverage proportions
+# contains following variables : ROH_win500kb, ROH_win1500kb, ROH_win_females, ROH_win_males, ROH_win_founder, ROH_win_nonfndr
+load("4_ROH_coverage.Rdata")
+
+# add SNP density information 
+# ROH hotspot table (top 1%)
+
+p99 = ROH_win500kb[percentile >= 0.99, ]
+p99[, grp := cumsum(start - shift(end, fill = start[1]) > 250000), by = chr]
+p99 = p99[, .(start=min(start), end=max(end), mean_prop=mean(proportion)), by=c("chr", "grp")]
+p99[, length_mb := (end - start)/1000000]
+
+```
+
+# ROH coldspot table (bottom 1%)
+
+```{r}
+```
+
+# ROH hotspots by sex
+* proportion calculated seperately for males and females
+
+```{r}
+
+```
+
+# ROH coldspots by sex

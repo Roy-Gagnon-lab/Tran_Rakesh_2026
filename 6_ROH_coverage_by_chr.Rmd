@@ -1,0 +1,20 @@
+---
+title: ""
+output:
+  html_document
+---
+
+
+cowplot into one image, put scrollbox on x axis tabs by chromosome
+all can be plot with proportion > 1Mb as the color :  
+all, female, male, founder, nonfounder
+then last plot is roh>1.5mb with no color? or maybe just do snp density again
+layout?
+- tabs? scroll x per chr?
+if  single axis plots then:
+  1 recomb rate
+  2 number of genes
+  3 snp density
+  4-9 all , female, male, founder, nonfounder, all with ROH > 1mb as color
+  10 ROH > 1.5Mb 
+  align='v', axis='l'

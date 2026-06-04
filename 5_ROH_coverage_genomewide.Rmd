@@ -1,0 +1,98 @@
+---
+title: ''
+output: 
+  html_document:
+    toc: true
+    code_folding: hide
+---
+
+```{css, echo=FALSE}
+{
+  overflow-x:scroll;
+  white-space: nowrap;
+}
+img {
+  max-width: none;
+}
+```
+
+```{r setup, echo=FALSE}
+knitr::opts_chunk$set(
+  warning = FALSE, 
+  message = FALSE, 
+  fig.width = 20,
+  fig.height= 5
+)
+```
+
+```{r}
+library(data.table)
+library(ggplot2)
+
+makeplot = function(dt, cutoff) {  
+  dt[, xindex := 1:.N]
+  xaxis = dt[, .(mid = as.integer(median(xindex))), by=chr]
+  p = ggplot(data = dt, aes(x = xindex, y = proportion, color = factor(chr %% 2))) + 
+    geom_point() + 
+    scale_color_manual(values = c("#7e03a8", "#f89540")) +
+    scale_x_continuous(breaks = xaxis$mid, labels = xaxis$chr) + 
+    scale_y_continuous(
+      name = "Proportion of individuals with ROH (%)") + 
+    geom_hline(yintercept = cutoff, linetype = "dashed", color = "black", linewidth = 1) + 
+    labs(x = "Chromosome") + 
+    theme_bw() + 
+    theme(
+      axis.text.x = element_text(size = 11),  # x-axis tick labels
+      axis.text.y = element_text(size = 11),  # y-axis tick labels
+      legend.position = "none",
+      panel.grid.major.x=element_blank()
+    ) 
+return(p)
+}
+```
+
+
+# ROH coverage plot
+
+* reference line is for top 1% of windows across genome
+```{r}
+load("4_ROH_coverage_windows500kb_step250kb.Rdata")
+cutoff <- ROH_coverage[count > 0, quantile(proportion, 0.99)] 
+makeplot(ROH_coverage, cutoff=cutoff)
+```
+
+# ROH (> 1.5Mb) coverage plot
+
+* different reference line since this plot is the proportions only for ROH > 1.5Mb. The rest of the plots below use same reference line as above
+
+```{r}
+makeplot(ROH1500kb_coverage, cutoff=ROH1500kb_coverage[count > 0 , quantile(proportion, 0.99)])
+```
+
+# ROH coverage plot (by province)
+
+## QC + NFL (founder)
+
+```{r}
+makeplot(ROH_cvg_founder, cutoff=cutoff)
+```
+
+## rest (outbred)
+```{r}
+makeplot(ROH_cvg_nonfndr, cutoff=cutoff)
+```
+
+# ROH hotspot plot (by sex)
+
+## male
+
+```{r}
+makeplot(ROH_cvg_males, cutoff=cutoff)
+```
+
+## female
+
+```{r}
+makeplot(ROH_cvg_females, cutoff=cutoff)
+```
+
