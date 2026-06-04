@@ -7,12 +7,12 @@ output:
 ---
 
 ```{css, echo=FALSE}
-{
-  overflow-x:scroll;
+.scroll-x {
+  overflow-x: scroll; /* Force a horizontal scroll bar */
   white-space: nowrap;
 }
-img {
-  max-width: none;
+.scroll-x img {
+  max-width: 800px;    /* Prevent HTML from compressing the image to fit the page */
 }
 ```
 
@@ -55,11 +55,14 @@ return(p)
 # ROH coverage plot
 
 * reference line is for top 1% of windows across genome
+
+<div class="scroll-x">
 ```{r}
 load("4_ROH_coverage_windows500kb_step250kb.Rdata")
 cutoff <- ROH_coverage[count > 0, quantile(proportion, 0.99)] 
 makeplot(ROH_coverage, cutoff=cutoff)
 ```
+</div>
 
 # ROH (> 1.5Mb) coverage plot
 
