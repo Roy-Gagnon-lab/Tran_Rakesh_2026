@@ -6,23 +6,12 @@ output:
     code_folding: hide
 ---
 
-```{css, echo=FALSE}
-.scroll-x {
-  overflow-x: scroll; /* Force a horizontal scroll bar */
-  white-space: nowrap;
-}
-.scroll-x img {
-  max-width: 800px;    /* Prevent HTML from compressing the image to fit the page */
-}
-```
 
 ```{r setup, echo=FALSE}
 knitr::opts_chunk$set(
   warning = FALSE, 
   message = FALSE, 
-  fig.width = 20,
-  fig.height= 5
-)
+  fig.width = 20)
 ```
 
 ```{r}
@@ -54,15 +43,14 @@ return(p)
 
 # ROH coverage plot
 
+* consider sliding windows across genome of window size 500kb and step size 250kb. For each window we count the number of individuals in our sample who have a ROH overlapping the window 
 * reference line is for top 1% of windows across genome
 
-<div class="scroll-x">
-```{r}
+```{r, out.extra='style="overflow-x: scroll; display: block;"'}
 load("4_ROH_coverage_windows500kb_step250kb.Rdata")
 cutoff <- ROH_coverage[count > 0, quantile(proportion, 0.99)] 
 makeplot(ROH_coverage, cutoff=cutoff)
 ```
-</div>
 
 # ROH (> 1.5Mb) coverage plot
 

@@ -4,17 +4,81 @@ output:
   html_document
 ---
 
+```{r setup, echo=FALSE}
+knitr::opts_chunk$set(
+  warning = FALSE, 
+  message = FALSE, 
+  fig.width = 10,
+  fig.height= 20
+)
+```
 
-cowplot into one image, put scrollbox on x axis tabs by chromosome
-all can be plot with proportion > 1Mb as the color :  
-all, female, male, founder, nonfounder
-then last plot is roh>1.5mb with no color? or maybe just do snp density again
-layout?
-- tabs? scroll x per chr?
-if  single axis plots then:
-  1 recomb rate
-  2 number of genes
-  3 snp density
-  4-9 all , female, male, founder, nonfounder, all with ROH > 1mb as color
-  10 ROH > 1.5Mb 
-  align='v', axis='l'
+```{r}
+recomb_plot = function(dt){
+  figure = ggplot(data=dt, aes(x=(start+end)/2 / 10^6, y=decodeAvg)) +
+    geom_line(color = "lightblue", linewidth = 0.7) + 
+    scale_x_continuous(breaks = scales::pretty_breaks(n = 8)) +
+    labs(y="Avg Recombination rate (cM/Mb)", x="Position (Mb)", subtitle="recomb rate") +
+    theme_bw() + my_theme()
+  return(figure)
+}
+
+num_genes = function(dt){
+  figure = ggplot(data=dt) +
+  geom_segment(aes(x=(start + end)/2 / 10^6,
+                  xend=(start + end)/2 / 10^6,
+                  y=0,yend=ngene), color="lightblue") + 
+  scale_x_continuous(breaks = scales::pretty_breaks(n = 8)) +
+    labs(y="Number of genes", x="Position (Mb)", subtitle="Number of protein coding genes overlapping window") +
+    theme_bw() + my_theme()
+  return(figure)
+}
+
+num_snps = function(dt){
+  figure = ggplot(data=dt) +
+    geom_segment(aes(x=(start + end)/2 / 10^6,
+                  xend=(start + end)/2 / 10^6,
+                  y=0,yend=ngene), color="lightblue") + 
+    scale_x_continuous(breaks = scales::pretty_breaks(n = 8)) +
+    labs(y="Number of genes", x="Position (Mb)", subtitle="Number of protein coding genes overlapping window") +
+    theme_bw() + my_theme()
+  return(figure)
+}
+proportion = function(dt){
+  figure = ggplot(data=dt) +
+          geom_point(aes(x=(start+end)/2 / 10^6, y=proportion, color=prop1000kb)) +
+          scale_color_viridis_c() + 
+          scale_x_continuous(breaks = scales::pretty_breaks(n = 8)) +
+          labs(x = "Position (Mb)", y = "Proportion of individuals", 
+          color = "ROH>1Mb", subtitle = "proportion of individuals with ROH in window") + 
+    theme_bw() + my_theme()
+  return(figure)
+}
+```
+
+## {.tabset}
+
+1 recomb 2 num gene 3 snp density
+```{r}
+for(chr_ in 1:22){
+  cat("\n\n\n### chr", chr_, "\n\n\n")
+  plots = list()
+  plots[[1]] = recomb_plot(recomb[CHR==chr_, ])
+
+  p = window_info[chr==chr_, ]
+  p[ngene > 100, ngene := 100] # cap to 100 for the plot
+  plots[[2]] = num_genes(p)
+  p[nsnp > 250, nsnp := 250] #cap to 250 for the plot
+  plots[[3]] = num_snps(p)
+  plots[[4]] = proportion(ROH_coverage[chr==chr_, ])
+  plots[[5]] = proportion(ROH_coverage)
+  plots[[6]] = proportion(ROH1500kb_coverage)
+  plots[[7]] = proportion(ROH_coverage_females)
+  plots[[8]] = proportion(ROH_coverage_males)
+  plots[[9]] = proportion(ROH_coverage_founder)
+  plots[[10]] = proportion(ROH_coverage_nonfndr)
+
+  p3 = window_info[chr==chr_, ]
+  plot = cowplot::plot_grid(plotlist=plots, align='v', axis='l', ncol=1)
+}
+```
