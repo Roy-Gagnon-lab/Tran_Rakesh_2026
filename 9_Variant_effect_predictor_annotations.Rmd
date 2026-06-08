@@ -4,7 +4,7 @@ output:
   html_document:
     code_folding: hide
 ---
-
+what needs to go in this output? 
 *  n = 773480 autosomal variants in the chip
 *  n = 737432 after QC for batch disc, hwe disc, ctl disc, sex disc
 *  n = 737029 with an annotation

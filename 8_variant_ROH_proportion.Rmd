@@ -5,7 +5,6 @@ output:
     code_folding: hide
 ---
 
-
 *  n = 794409 total number of variants on axiom array 
 *  n = 737433 autosomal variants after QC for batch disc, hwe disc, ctl disc, sex disc
 *  n = 643828 after only including variants with at least 1 individual homozygous for minor allele
@@ -17,11 +16,10 @@ output:
 ```{r}
 library(data.table)
 
-
 #MAF from plink
-frq = fread("../plink.frq", select="MAF")
+frq = fread("plink.frq", select="MAF")
 #marker QC from CLSA
-mqc = fread("../clsa_mqc_v3.txt", select=c("batch_disc", "hwe_disc", "ctl_disc", "sex_disc"))
+mqc = fread("clsa_mqc_v3.txt", select=c("batch_disc", "hwe_disc", "ctl_disc", "sex_disc"))
 mqc = mqc[batch_disc!=0 | hwe_disc !=0 | ctl_disc!=0 | sex_disc != 0,  , which=TRUE]
 #variable is called "SNPs"
 load("./variant_roh_count.Rdata")

@@ -2,39 +2,169 @@
 title: ''
 output: 
   html_document:
-    toc: true
     code_folding: hide
 ---
 
-
-
 ```{r}
 library(data.table)
+library(kableExtra)
 
 #load the data tables with the ROH coverage proportions
 # contains following variables : ROH_win500kb, ROH_win1500kb, ROH_win_females, ROH_win_males, ROH_win_founder, ROH_win_nonfndr
-load("4_ROH_coverage.Rdata")
+load("4_ROH_coverage_windows500kb_step250kb.Rdata")
+recomb = fread("recombrate_decode.txt")
+```
 
-# add SNP density information 
-# ROH hotspot table (top 1%)
+# ROH hotspot table (regions in top 1%)
+* find all windows with ROH coverage in top percentile 
+* contiguous windows in top 1%le merged into one
+* compare ROH coverage proportions within diff groups (sex, founder provinces)
 
-p99 = ROH_win500kb[percentile >= 0.99, ]
+```{r}
+p99 = ROH_coverage[percentile >= 0.99, ]
+p99 = merge(p99, ROH_cvg_females[, .(chr, start, end, proportion_female =proportion)], by=c("chr", "start", "end"))
+p99 = merge(p99, ROH_cvg_males  [, .(chr, start, end, proportion_male   =proportion)], by=c("chr", "start", "end"))
+p99 = merge(p99, ROH_cvg_founder[, .(chr, start, end, proportion_founder=proportion)], by=c("chr", "start", "end"))
+p99 = merge(p99, ROH_cvg_nonfndr[, .(chr, start, end, proportion_nonfndr=proportion)], by=c("chr", "start", "end"))
+
 p99[, grp := cumsum(start - shift(end, fill = start[1]) > 250000), by = chr]
-p99 = p99[, .(start=min(start), end=max(end), mean_prop=mean(proportion)), by=c("chr", "grp")]
-p99[, length_mb := (end - start)/1000000]
+p99 = p99[, .(start=min(start), end=max(end), mean_prop=mean(proportion),
+              mean_prop_female  = mean(proportion_female),
+              mean_prop_male    = mean(proportion_male),
+              mean_prop_founder = mean(proportion_founder),
+              mean_prop_nonfndr = mean(proportion_nonfndr) ), by=c("chr", "grp")]
+
+p99$mean_recomb = NA; p99$gene_density = NA; p99$snp_density = NA
+for (i in 1:nrow(p99)){
+  start_ = p99$start[i]; end_ = p99$end[i]; chr_ = p99$chr[i]
+  p99$mean_recomb[i] = recomb[CHR==chr_ & start < end_ & end > start_, mean(decodeAvg)]
+  x = window_info[chr==chr_ & start < end_ & end > start_, .(nsnp = sum(nsnp), ngene=sum(ngene))]
+  p99$gene_density[i] = x$ngene; p99$snp_density[i] = x$nsnp
+}
+
+p99[, start := start/1000000]
+p99[, end := end/1000000]
+p99[, length_mb := (end - start)]
+p99[, gene_density := gene_density / length_mb]
+p99[, snp_density := snp_density / length_mb]
+
+cnames = c("chr", "start (Mb)", "end (Mb)", "length (Mb)", "mean recomb rate", "gene density (per Mb)", "snp density (per Mb)",
+           "ROH proportion (all ind)", "ROH proportion (female)", "ROH proportion (male)", 
+           "ROH proportion (founder prov)", "ROH proportion (non founder prov)")
+
+p99[, .(chr, start, end, length_mb, mean_recomb, snp_density, gene_density, 
+        mean_prop, mean_prop_female, mean_prop_male,
+        mean_prop_founder, mean_prop_nonfndr)] |>
+  signif(3) |>
+  kbl(col.names = cnames) |>
+  kable_styling(bootstrap_options = c("striped", "hover")) |>
+  scroll_box(width = "100%", height = "100%")
 
 ```
 
 # ROH coldspot table (bottom 1%)
 
 ```{r}
+p01 = ROH_coverage[percentile <= 0.01, ]
+p01 = merge(p01, ROH_cvg_females[, .(chr, start, end, proportion_female =proportion)], by=c("chr", "start", "end"))
+p01 = merge(p01, ROH_cvg_males  [, .(chr, start, end, proportion_male   =proportion)], by=c("chr", "start", "end"))
+p01 = merge(p01, ROH_cvg_founder[, .(chr, start, end, proportion_founder=proportion)], by=c("chr", "start", "end"))
+p01 = merge(p01, ROH_cvg_nonfndr[, .(chr, start, end, proportion_nonfndr=proportion)], by=c("chr", "start", "end"))
+
+p01[, grp := cumsum(start - shift(end, fill = start[1]) > 250000), by = chr]
+p01 = p01[, .(start=min(start), end=max(end), mean_prop=mean(proportion),
+              mean_prop_female  = mean(proportion_female),
+              mean_prop_male    = mean(proportion_male),
+              mean_prop_founder = mean(proportion_founder),
+              mean_prop_nonfndr = mean(proportion_nonfndr) ), by=c("chr", "grp")]
+
+p01$mean_recomb = NA; p01$gene_density = NA; p01$snp_density = NA
+for (i in 1:nrow(p01)){
+  start_ = p01$start[i]; end_ = p01$end[i]; chr_ = p01$chr[i]
+  p01$mean_recomb[i] = recomb[CHR==chr_ & start < end_ & end > start_, mean(decodeAvg)]
+  x = window_info[chr==chr_ & start < end_ & end > start_, .(nsnp = sum(nsnp), ngene=sum(ngene))]
+  p01$gene_density[i] = x$ngene; p01$snp_density[i] = x$nsnp
+}
+p01[, start := start/1000000]
+p01[, end := end/1000000]
+p01[, length_mb := (end - start)]
+p01[, gene_density := gene_density / length_mb]
+p01[, snp_density := snp_density / length_mb]
+
+cnames = c("chr", "start", "end", "length (Mb)", "mean recomb rate", "gene density (per Mb)", "snp density (per Mb)",
+           "ROH proportion (all ind)", "ROH proportion (female)", "ROH proportion (male)", 
+           "ROH proportion (founder prov)", "ROH proportion (non founder prov)")
+
+p01[, .(chr, start, end, length_mb, mean_recomb, snp_density, gene_density, 
+        mean_prop, mean_prop_female, mean_prop_male,
+        mean_prop_founder, mean_prop_nonfndr)] |>
+  kbl(col.names = cnames) |>
+  kable_styling(bootstrap_options = c("striped", "hover")) |>
+  scroll_box(width = "100%", height = "100%")
 ```
 
-# ROH hotspots by sex
-* proportion calculated seperately for males and females
+# female ROH hotspots (top 1% calculated in female only) 
 
 ```{r}
+hotspot_coldspot = function(dt){
+  dt[, grp := cumsum(start - shift(end, fill = start[1]) > 250000), by = chr]
+  dt = dt[, .(start=min(start), end=max(end), mean_prop=mean(proportion)), by=c("chr", "grp")]
+  dt$mean_recomb = NA; dt$gene_density = NA; dt$snp_density = NA
+  for (i in 1:nrow(dt)){
+    start_ = dt$start[i]; end_ = dt$end[i]; chr_ = dt$chr[i]
+    dt$mean_recomb[i] = recomb[CHR==chr_ & start < end_ & end > start_, mean(decodeAvg)]
+    x = window_info[chr==chr_ & start < end_ & end > start_, .(nsnp = sum(nsnp), ngene=sum(ngene))]
+    dt$gene_density[i] = x$ngene; dt$snp_density[i] = x$nsnp
+  }
 
+  dt[, start := start/1000000]
+  dt[, end := end/1000000]
+  dt[, length_mb := (end - start)]
+  dt[, gene_density := gene_density / length_mb]
+  dt[, snp_density := snp_density / length_mb]
+  cnames = c("chr", "start (Mb)", "end (Mb)", "length (Mb)", "mean recomb rate", "gene density (per Mb)", "snp density (per Mb)", "ROH proportion")
+
+  dt[, .(chr, start, end, length_mb, mean_recomb, gene_density, snp_density, mean_prop)] |>
+    signif(3) |>
+    kbl(col.names = cnames) |>
+    kable_styling(bootstrap_options = c("striped", "hover")) |>
+    scroll_box(width = "100%", height = "100%")
+}
+
+hotspot_coldspot(ROH_cvg_females[percentile >= 0.99, ])
 ```
 
-# ROH coldspots by sex
+# male ROH hotspots (top 1% calculated in male only) 
+
+```{r}
+hotspot_coldspot(ROH_cvg_males[percentile >= 0.99, ])
+```
+
+# ROH hotspot in founder provinces
+```{r}
+hotspot_coldspot(ROH_cvg_founder[percentile >= 0.99, ])
+```
+
+# ROH hotspot in non founder provinces
+```{r}
+hotspot_coldspot(ROH_cvg_nonfndr[percentile >= 0.99, ])
+```
+
+# female ROH coldspots 
+```{r}
+hotspot_coldspot(ROH_cvg_females[percentile <= 0.01, ])
+```
+# male ROH coldspots 
+```{r}
+hotspot_coldspot(ROH_cvg_males[percentile <= 0.01, ])
+```
+
+# ROH coldspots in founder provinces
+```{r}
+hotspot_coldspot(ROH_cvg_founder[percentile <= 0.01, ])
+```
+
+# ROH coldspots in non founder provinces
+```{r}
+hotspot_coldspot(ROH_cvg_nonfndr[percentile <= 0.01, ])
+```
