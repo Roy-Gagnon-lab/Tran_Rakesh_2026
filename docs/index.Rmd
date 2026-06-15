@@ -1,0 +1,15 @@
+---
+title: ''
+output: html_document
+---
+
+
+## [ROH calling methods comparison](1_methods_comparison.html)
+## [Individual-level homozygosity measurements](2_individual_level_homozygosity.html)
+## [Individual-level homozygosity stats. by demographic variables](3_individual_level_homozygosity_by_demographic.html)
+## [Get genome-level ROH coverage in sliding windows](4_ROH_coverage_windows500kb_step250kb.html)
+## [Genome-wide plots of ROH coverage](5_ROH_coverage_genomewide.html)
+## [Genome-wide plots of ROH coverage by chromsome](6_ROH_coverage_by_chr.html)
+## [ROH hotspots & coldspots tables](7_ROH_hotspot_coldspot.html)
+## [Per variant ROH statistics](8_variant_ROH_proportion.html)
+## [Variant Effect Predictor Annotations](9_Variant_effect_predictor_annotations.html)
