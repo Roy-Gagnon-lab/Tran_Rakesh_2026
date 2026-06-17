@@ -505,10 +505,10 @@ print(most_severe)</code></pre>
 ## 737028:    22 51217954 0.0729400                     intron_variant MODIFIER       111         6    1311.00           3635.0,1311.0, 753.5,4075.0, 522.0,1311.0
 ## 737029:    22 51224208 0.0002833                     intron_variant MODIFIER         0         0       0.00                                              [NULL]</code></pre>
 </div>
-<div id="number-of-variants-per-consequence-variants-with-at-least-1-individual-in-our-sample-with-minor-allele-homozygous-genotype-n-most_severemah_count-0" class="section level2">
+<div id="number-of-variants-per-consequence-variants-with-at-least-1-individual-in-our-sample-with-minor-allele-homozygous-genotype-n-625857" class="section level2">
 <h2>number of variants per ‘consequence’ (variants with at least 1
 individual in our sample with minor allele homozygous genotype, n =
-<code>most_severe[mah_count &gt; 0 , ]</code>)</h2>
+625857)</h2>
 <pre class="r"><code>most_severe[ mah_count &gt; 0 , .(median_MAF = median(frq), impact=unique(impact), n_var = .N), by=Consequence ][order(-n_var)]</code></pre>
 <pre><code>##                             Consequence median_MAF   impact  n_var
 ##                                  &lt;fctr&gt;      &lt;num&gt;   &lt;char&gt;  &lt;int&gt;
@@ -539,10 +539,10 @@ individual in our sample with minor allele homozygous genotype, n =
 ## 25:   incomplete_terminal_codon_variant   0.010190      LOW      1
 ##                             Consequence median_MAF   impact  n_var</code></pre>
 </div>
-<div id="number-of-variants-per-consequence-maf-0.01-and-at-least-1-ind.-in-our-sample-with-the-minor-allele-homozygous-genotype-n-most_severemah_count-0-frq-0.01-.n" class="section level2">
+<div id="number-of-variants-per-consequence-maf-0.01-and-at-least-1-ind.-in-our-sample-with-the-minor-allele-homozygous-genotype-n-21071" class="section level2">
 <h2>number of variants per ‘consequence’ (MAF &lt; 0.01 and at least 1
 ind. in our sample with the minor allele homozygous genotype, n=
-<code>most_severe[mah_count &gt; 0 &amp; frq &lt; 0.01, .N]</code>)</h2>
+21071)</h2>
 <pre class="r"><code>most_severe[ mah_count &gt; 0 &amp; frq &lt; 0.01 , .(median_MAF = median(frq), impact=unique(impact), n_var = .N), by=Consequence ][order(-n_var)]</code></pre>
 <pre><code>##                             Consequence median_MAF   impact n_var
 ##                                  &lt;fctr&gt;      &lt;num&gt;   &lt;char&gt; &lt;int&gt;

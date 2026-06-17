@@ -53,7 +53,7 @@ rm(SNPs)
 print(most_severe)
 ```
 
-## number of variants per 'consequence' (variants with at least 1 individual in our sample with minor allele homozygous genotype, n = `r most_severe[mah_count > 0 , ]`)
+## number of variants per 'consequence' (variants with at least 1 individual in our sample with minor allele homozygous genotype, n = `r most_severe[mah_count > 0 , .N]`)
 
 ```{r}
 most_severe[ mah_count > 0 , .(median_MAF = median(frq), impact=unique(impact), n_var = .N), by=Consequence ][order(-n_var)]
