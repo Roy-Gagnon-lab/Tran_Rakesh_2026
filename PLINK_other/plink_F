@@ -1,0 +1,5 @@
+plink --bfile /home/shared/CLSA/GeneticDataRelease3/clsa_gen_v3 --keep ../keep_23004.txt \
+      --extract QC_marker_keep.txt --maf 0.05 --indep-pairwise 1000kb 5 0.1 --out maf05_prune1000kb_01
+
+plink --bfile /home/shared/CLSA/GeneticDataRelease3/clsa_gen_v3 --autosome --keep ../keep_23004.txt \
+      --extract maf05_prune1000kb_01.prune.in --ibc --out F
